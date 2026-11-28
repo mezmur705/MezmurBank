@@ -266,9 +266,8 @@
       /* Takes too much room on a phone; the PowerPoint button stays in the song header. */
       #opensongSection { display: none; }
     }
-    /* Viewers who can't add a YouTube link don't need an empty video box. */
-    body:not(.is-admin):not(.can-edit-songs) #youtubeSection.no-video { display: none; }
-    /* Editors keep the paste-a-link row, but nobody needs the empty black player box. */
+    /* YouTube-link editing is open to everyone (see the server route), so every viewer keeps the
+       paste-a-link row; nobody needs the empty black player box. */
     #youtubeSection.no-video #youtubeContainer { display: none; }
     #youtubeSection.no-video:has(#youtubeConfirmRow:empty) { display: none; }
     #middleFrame:focus { outline: none; }
@@ -1983,7 +1982,8 @@ function upcomingSundays() {
     }
 
     function showYoutubeManualEntry(song, singerName, candidates) {
-      const candidatesHtml = candidates && candidates.length ? youtubeCandidatesRow(candidates) : '';
+      // Never let a malformed candidates value (e.g. a string) stop the paste box from showing.
+      const candidatesHtml = Array.isArray(candidates) && candidates.length ? youtubeCandidatesRow(candidates) : '';
       document.getElementById('youtubeConfirmRow').innerHTML = candidatesHtml + youtubeManualEntryRow(song, singerName);
       document.querySelectorAll('.youtube-candidate-btn').forEach(btn => {
         btn.onclick = () => confirmYoutubeLink(song, singerName, btn.dataset.videoId);

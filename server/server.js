@@ -1168,7 +1168,10 @@ app.get('/api/mezmurs/:id/youtube', async (req, res) => {
 
     // Already searched before (cached on first open) - don't burn quota searching again.
     if (song.youtube_candidates !== null) {
-      return res.json({ videoId: null, candidates: song.youtube_candidates, configured: true, confirmed: false });
+      // Older rows were saved as a JSON *string* inside the jsonb column; hand clients a real array.
+      let cached = song.youtube_candidates;
+      if (typeof cached === 'string') { try { cached = JSON.parse(cached); } catch { cached = []; } }
+      return res.json({ videoId: null, candidates: Array.isArray(cached) ? cached : [], configured: true, confirmed: false });
     }
 
     if (!process.env.YOUTUBE_API_KEY) {
