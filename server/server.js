@@ -935,12 +935,20 @@ const rehearsalJson = r => ({
 
 app.get('/api/choir-plan', requireSignedIn, async (req, res) => {
   try {
-    const rows = await db`
-      SELECT id, rehearsal_date, start_time, end_time, place, notes, assignments, saturday_training, training_reason, livestream_url
-      FROM choir_rehearsals
-      WHERE rehearsal_date >= CURRENT_DATE
-      ORDER BY rehearsal_date, start_time NULLS FIRST, id
-    `;
+    // ?archive=1 lists the past plans instead (newest first), for the Archive section.
+    const rows = req.query.archive
+      ? await db`
+          SELECT id, rehearsal_date, start_time, end_time, place, notes, assignments, saturday_training, training_reason, livestream_url
+          FROM choir_rehearsals
+          WHERE rehearsal_date < CURRENT_DATE
+          ORDER BY rehearsal_date DESC, start_time NULLS FIRST, id
+        `
+      : await db`
+          SELECT id, rehearsal_date, start_time, end_time, place, notes, assignments, saturday_training, training_reason, livestream_url
+          FROM choir_rehearsals
+          WHERE rehearsal_date >= CURRENT_DATE
+          ORDER BY rehearsal_date, start_time NULLS FIRST, id
+        `;
     res.json({ canEdit: req.permissions.canExport, rehearsals: rows.map(rehearsalJson) });
   } catch (err) {
     console.error(err);

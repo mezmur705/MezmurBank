@@ -134,6 +134,14 @@
     .choir-members summary { cursor: pointer; font-weight: 600; color: #2b6cb0; }
     .choir-members-table th { width: auto; }
     .choir-members-table select { padding: 2px 4px; }
+    .choir-archive { margin-top: 1.5em; margin-bottom: 3em; }
+    .choir-archive > summary { cursor: pointer; font-weight: 700; color: #c53030; font-size: 1.05rem; }
+    .choir-archive-search { width: 100%; box-sizing: border-box; margin: 8px 0; padding: 6px 8px; border: 1px solid #cbd5e0; border-radius: 4px; }
+    .choir-archive-year { margin: 6px 0; }
+    .choir-archive-year > summary { cursor: pointer; font-weight: 700; color: #2b6cb0; }
+    .choir-archive-item { margin: 4px 0 4px 14px; border-bottom: 1px solid #edf2f7; }
+    .choir-archive-item > summary { cursor: pointer; padding: 4px 0; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
+    .choir-archive-preacher { font-weight: 600; }
     .choir-plan-title { color: #c53030; margin: 4px 0 8px; font-size: 1.15rem; }
     .choir-plan-scroll { overflow-x: auto; margin-bottom: 3em; } /* room below the last row */
     .choir-plan-cards { display: none; margin-bottom: 3em; }
@@ -779,7 +787,11 @@
         await loadChoirMembers();
         renderChoirPlanForm(data.canEdit);
         choirRehearsals = data.rehearsals;
-        if (!choirRehearsals.length) { list.innerHTML = '<p class="comment-hint">No ሳምንታዊ የአምልኮ ፕሮግራም planned yet.</p>'; return; }
+        if (!choirRehearsals.length) {
+          list.innerHTML = '<p class="comment-hint">No ሳምንታዊ የአምልኮ ፕሮግራም planned yet.</p>' + choirArchiveShellHtml();
+          bindChoirArchive();
+          return;
+        }
         // Same layout as the choir's printed plan: one row per Sunday.
         const names = (a, key) => escapeHtml((a[key] || []).map(p => p.name).join(', '));
         list.innerHTML = `<h3 class="choir-plan-title">የሙንሽን መዘምራን ሳምንታዊ የአምልኮ ፕሮግራም</h3>
@@ -810,7 +822,9 @@
               </tr>`;
             }).join('')}
           </table></div>
-          <div class="choir-plan-cards">${choirRehearsals.map(r => choirPlanCardHtml(r, data.canEdit)).join('')}</div>`;
+          <div class="choir-plan-cards">${choirRehearsals.map(r => choirPlanCardHtml(r, data.canEdit)).join('')}</div>`
+          + choirArchiveShellHtml();
+        bindChoirArchive();
       } catch (err) {
         list.innerHTML = `<p class="comment-hint">${escapeHtml(err.message)}</p>`;
       }
@@ -978,7 +992,7 @@
     }
 
     function editChoirRehearsal(id) {
-      const r = choirRehearsals.find(item => item.id === id);
+      const r = findChoirRehearsal(id);
       if (!r) return;
       choirPlanEditingId = id;
       document.getElementById('choirDate').value = r.date;
@@ -1060,7 +1074,7 @@
     // WhatsApp (app on phones, WhatsApp Web/Desktop on computers) with the message ready -
     // pick the choir group and press send.
     function sendChoirRehearsalToWhatsApp(id) {
-      const r = choirRehearsals.find(item => item.id === id);
+      const r = findChoirRehearsal(id);
       if (!r) return;
       window.open(`https://wa.me/?text=${encodeURIComponent(choirRehearsalText(r))}`, '_blank', 'noopener');
     }
@@ -1097,6 +1111,80 @@
           .join('')}</table>
         ${r.livestreamUrl ? `<div class="choir-card-live">📺 የቀጥታ ስርጭት: ${choirLivestreamLink(r)}</div>` : ''}
       </div>`;
+    }
+
+    // Archive of past plans: grouped by year, newest first; each line shows the date and the
+    // preacher (ሰባኪ) and opens to the full card. The search box filters by preacher, sermon
+    // title or date. Loaded on first open so the normal plan stays quick.
+    let choirArchive = null;
+    let choirArchiveOpen = false;
+    function findChoirRehearsal(id) {
+      return choirRehearsals.find(item => item.id === id) || (choirArchive || []).find(item => item.id === id);
+    }
+    function choirArchiveShellHtml() {
+      return `<details id="choirArchive" class="choir-archive"${choirArchiveOpen ? ' open' : ''}>
+        <summary>📁 Archive – ያለፉ ፕሮግራሞች</summary>
+        <div id="choirArchiveBody"><p class="comment-hint">Loading…</p></div>
+      </details>`;
+    }
+    function bindChoirArchive() {
+      const details = document.getElementById('choirArchive');
+      if (!details) return;
+      choirArchive = null;
+      details.addEventListener('toggle', () => {
+        choirArchiveOpen = details.open;
+        if (details.open && !choirArchive) loadChoirArchive();
+      });
+      if (details.open) loadChoirArchive();
+    }
+    async function loadChoirArchive() {
+      const body = document.getElementById('choirArchiveBody');
+      if (!body) return;
+      try {
+        const res = await fetch('/api/choir-plan?archive=1', { headers: authHeaders() });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Could not load the archive.');
+        choirArchive = data.rehearsals;
+        renderChoirArchive('');
+      } catch (err) {
+        body.innerHTML = `<p class="comment-hint">${escapeHtml(err.message)}</p>`;
+      }
+    }
+    function renderChoirArchive(filter) {
+      const body = document.getElementById('choirArchiveBody');
+      if (!body) return;
+      if (!choirArchive.length) { body.innerHTML = '<p class="comment-hint">No past plans yet.</p>'; return; }
+      const q = filter.trim().toLowerCase();
+      const matches = choirArchive.filter(r => {
+        const a = r.assignments || {};
+        return !q || [a.preacher, a.sermonTitle, choirShortDate(r.date), r.date].some(v => (v || '').toLowerCase().includes(q));
+      });
+      const byYear = new Map();
+      matches.forEach(r => {
+        const year = r.date.slice(0, 4);
+        if (!byYear.has(year)) byYear.set(year, []);
+        byYear.get(year).push(r);
+      });
+      body.innerHTML = `<input type="text" id="choirArchiveSearch" class="choir-archive-search" placeholder="Search preacher, sermon title or date" value="${escapeHtml(filter)}">`
+        + (matches.length ? [...byYear.keys()].map((year, i) => `<details class="choir-archive-year"${q || i === 0 ? ' open' : ''}>
+            <summary>${year} <span class="choir-plan-sub">(${byYear.get(year).length})</span></summary>
+            ${byYear.get(year).map(r => {
+              const a = r.assignments || {};
+              return `<details class="choir-archive-item">
+                <summary><span class="choir-plan-date">${choirShortDate(r.date)}</span>
+                  <span class="choir-archive-preacher">${a.preacher ? escapeHtml(a.preacher) : '—'}</span>
+                  ${a.sermonTitle ? `<span class="choir-plan-sub">${escapeHtml(a.sermonTitle)}</span>` : ''}</summary>
+                ${choirPlanCardHtml(r, choirCanEdit)}
+              </details>`;
+            }).join('')}
+          </details>`).join('') : '<p class="comment-hint">No matches.</p>');
+      const input = document.getElementById('choirArchiveSearch');
+      input.addEventListener('input', () => {
+        renderChoirArchive(input.value);
+        const again = document.getElementById('choirArchiveSearch');
+        again.focus();
+        again.setSelectionRange(again.value.length, again.value.length);
+      });
     }
 
     function choirLivestreamLink(r) {
