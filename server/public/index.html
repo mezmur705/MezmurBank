@@ -1146,13 +1146,18 @@
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Could not load the archive.');
         choirArchive = data.rehearsals;
+        // The search box is created once and never re-rendered: replacing it while typing
+        // breaks phonetic Amharic keyboards (they compose a letter over several keystrokes).
+        body.innerHTML = '<input type="text" id="choirArchiveSearch" class="choir-archive-search" placeholder="Search preacher, sermon title or date"><div id="choirArchiveResults"></div>';
+        const input = document.getElementById('choirArchiveSearch');
+        input.addEventListener('input', () => renderChoirArchive(input.value));
         renderChoirArchive('');
       } catch (err) {
         body.innerHTML = `<p class="comment-hint">${escapeHtml(err.message)}</p>`;
       }
     }
     function renderChoirArchive(filter) {
-      const body = document.getElementById('choirArchiveBody');
+      const body = document.getElementById('choirArchiveResults');
       if (!body) return;
       if (!choirArchive.length) { body.innerHTML = '<p class="comment-hint">No past plans yet.</p>'; return; }
       const q = filter.trim().toLowerCase();
@@ -1166,8 +1171,7 @@
         if (!byYear.has(year)) byYear.set(year, []);
         byYear.get(year).push(r);
       });
-      body.innerHTML = `<input type="text" id="choirArchiveSearch" class="choir-archive-search" placeholder="Search preacher, sermon title or date" value="${escapeHtml(filter)}">`
-        + (matches.length ? [...byYear.keys()].map((year, i) => `<details class="choir-archive-year"${q || i === 0 ? ' open' : ''}>
+      body.innerHTML = (matches.length ?[...byYear.keys()].map((year, i) => `<details class="choir-archive-year"${q || i === 0 ? ' open' : ''}>
             <summary>${year} <span class="choir-plan-sub">(${byYear.get(year).length})</span></summary>
             <div class="choir-plan-scroll choir-archive-scroll"><table class="choir-plan-table choir-archive-table">
               <tr><th>Date</th><th>Prediger</th><th>Choir Leader</th><th>Prediger Topic</th><th>YouTube Live</th>${choirCanEdit ? '<th></th>' : ''}</tr>
@@ -1187,13 +1191,6 @@
               }).join('')}
             </table></div>
           </details>`).join('') : '<p class="comment-hint">No matches.</p>');
-      const input = document.getElementById('choirArchiveSearch');
-      input.addEventListener('input', () => {
-        renderChoirArchive(input.value);
-        const again = document.getElementById('choirArchiveSearch');
-        again.focus();
-        again.setSelectionRange(again.value.length, again.value.length);
-      });
     }
 
     function choirLivestreamLink(r) {
