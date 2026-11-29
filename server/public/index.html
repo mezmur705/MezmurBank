@@ -139,9 +139,10 @@
     .choir-archive-search { width: 100%; box-sizing: border-box; margin: 8px 0; padding: 6px 8px; border: 1px solid #cbd5e0; border-radius: 4px; }
     .choir-archive-year { margin: 6px 0; }
     .choir-archive-year > summary { cursor: pointer; font-weight: 700; color: #2b6cb0; }
-    .choir-archive-item { margin: 4px 0 4px 14px; border-bottom: 1px solid #edf2f7; }
-    .choir-archive-item > summary { cursor: pointer; padding: 4px 0; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
-    .choir-archive-preacher { font-weight: 600; }
+    /* The archive keeps its table on phones too (scrolls sideways) instead of the card layout. */
+    .choir-archive-table { min-width: 560px; }
+    @media (max-width: 900px) { .choir-archive .choir-archive-scroll { display: block; } }
+    .choir-archive .choir-archive-scroll { margin-bottom: 1em; }
     .choir-plan-title { color: #c53030; margin: 4px 0 8px; font-size: 1.15rem; }
     .choir-plan-scroll { overflow-x: auto; margin-bottom: 3em; } /* room below the last row */
     .choir-plan-cards { display: none; margin-bottom: 3em; }
@@ -1168,15 +1169,23 @@
       body.innerHTML = `<input type="text" id="choirArchiveSearch" class="choir-archive-search" placeholder="Search preacher, sermon title or date" value="${escapeHtml(filter)}">`
         + (matches.length ? [...byYear.keys()].map((year, i) => `<details class="choir-archive-year"${q || i === 0 ? ' open' : ''}>
             <summary>${year} <span class="choir-plan-sub">(${byYear.get(year).length})</span></summary>
-            ${byYear.get(year).map(r => {
-              const a = r.assignments || {};
-              return `<details class="choir-archive-item">
-                <summary><span class="choir-plan-date">${choirShortDate(r.date)}</span>
-                  <span class="choir-archive-preacher">${a.preacher ? escapeHtml(a.preacher) : '—'}</span>
-                  ${a.sermonTitle ? `<span class="choir-plan-sub">${escapeHtml(a.sermonTitle)}</span>` : ''}</summary>
-                ${choirPlanCardHtml(r, choirCanEdit)}
-              </details>`;
-            }).join('')}
+            <div class="choir-plan-scroll choir-archive-scroll"><table class="choir-plan-table choir-archive-table">
+              <tr><th>Date</th><th>Prediger</th><th>Choir Leader</th><th>Prediger Topic</th><th>YouTube Live</th>${choirCanEdit ? '<th></th>' : ''}</tr>
+              ${byYear.get(year).map(r => {
+                const a = r.assignments || {};
+                return `<tr>
+                  <td class="choir-plan-date">${r.date.replace(/-/g, '.')}</td>
+                  <td>${escapeHtml(a.preacher || '')}</td>
+                  <td>${escapeHtml((a.leadSinger || []).map(p => p.name).join(', '))}</td>
+                  <td>${escapeHtml(a.sermonTitle || '')}</td>
+                  <td>${choirLivestreamLink(r)}</td>
+                  ${choirCanEdit ? `<td class="choir-plan-actions"><div class="sunday-song-actions">
+                    <button title="Edit" onclick="editChoirRehearsal(${r.id})">✏️</button>
+                    <button class="destructive" title="Delete" onclick="deleteChoirRehearsal(${r.id})">✕</button>
+                  </div></td>` : ''}
+                </tr>`;
+              }).join('')}
+            </table></div>
           </details>`).join('') : '<p class="comment-hint">No matches.</p>');
       const input = document.getElementById('choirArchiveSearch');
       input.addEventListener('input', () => {
