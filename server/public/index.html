@@ -134,6 +134,7 @@
     .choir-members summary { cursor: pointer; font-weight: 600; color: #2b6cb0; }
     .choir-members-table th { width: auto; }
     .choir-members-table select { padding: 2px 4px; }
+    .choir-add-link { display: inline-block; font-weight: 700; color: #2b6cb0; text-decoration: underline; margin: 4px 0 8px; }
     .choir-archive { margin-top: 1.5em; margin-bottom: 3em; }
     .choir-archive > summary { cursor: pointer; font-weight: 700; color: #c53030; font-size: 1.05rem; }
     .choir-archive-search { width: 100%; box-sizing: border-box; margin: 8px 0; padding: 6px 8px; border: 1px solid #cbd5e0; border-radius: 4px; }
@@ -835,7 +836,9 @@
       const form = document.getElementById('choirPlanForm');
       if (!form || !canEdit || form.dataset.ready) return;
       form.dataset.ready = '1';
-      form.innerHTML = `<div class="choir-form">
+      // Collapsed at first: only the "add" link shows until it's clicked (or a plan is edited).
+      form.innerHTML = `<a href="#" id="choirAddLink" class="choir-add-link" onclick="event.preventDefault(); startNewChoirPlan()">➕ Add new Choir Plan – አዲስ ሳምንታዊ የአምልኮ ፕሮግራም</a>
+        <div class="choir-form" id="choirFormWrap" style="display:none;">
           <h4 id="choirFormTitle" style="margin:0;">➕ ሳምንታዊ የአምልኮ ፕሮግራም</h4>
           <div class="choir-form-row">
             <label>Date <input type="date" id="choirDate"></label>
@@ -859,7 +862,7 @@
           <textarea id="choirNotes" rows="2" placeholder="Notes (songs to practice, what to bring…)" maxlength="2000"></textarea>
           <div style="display:flex; gap:8px;">
             <button class="keyboard-btn" id="choirSaveBtn" onclick="saveChoirRehearsal()">Add</button>
-            <button class="copy-btn" id="choirCancelBtn" style="display:none;" onclick="resetChoirForm()">Cancel</button>
+            <button class="copy-btn" id="choirCancelBtn" onclick="resetChoirForm()">Cancel</button>
           </div>
         </div>`;
       renderChoirPickers();
@@ -989,7 +992,19 @@
       toggleChoirReason();
       document.getElementById('choirFormTitle').textContent = '➕ ሳምንታዊ የአምልኮ ፕሮግራም';
       document.getElementById('choirSaveBtn').textContent = 'Add';
-      document.getElementById('choirCancelBtn').style.display = 'none';
+      setChoirFormOpen(false);
+    }
+
+    function setChoirFormOpen(open) {
+      document.getElementById('choirFormWrap').style.display = open ? '' : 'none';
+      document.getElementById('choirAddLink').style.display = open ? 'none' : '';
+    }
+
+    // The "Add new Choir Plan" link: a fresh form (with the usual defaults), opened.
+    function startNewChoirPlan() {
+      resetChoirForm();
+      setChoirFormOpen(true);
+      document.getElementById('choirDate').focus();
     }
 
     function editChoirRehearsal(id) {
@@ -1015,7 +1030,7 @@
       toggleChoirReason();
       document.getElementById('choirFormTitle').textContent = '✏️ ሳምንታዊ የአምልኮ ፕሮግራም';
       document.getElementById('choirSaveBtn').textContent = 'Save';
-      document.getElementById('choirCancelBtn').style.display = '';
+      setChoirFormOpen(true);
       document.getElementById('choirPlanForm').scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
 
